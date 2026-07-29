@@ -1,21 +1,29 @@
-mod error;
-mod expr;
-mod token;
+mod calc;
 
-use expr::Expression;
-use std::io;
+use axum::{Router, http::StatusCode, routing::post};
 
-fn main() {
-    let mut raw_expr = String::new();
+use calc::{Error, Expression, Value};
 
-    io::stdin()
-        .read_line(&mut raw_expr)
-        .expect("Unable to read expression");
+#[tokio::main]
+async fn main() {
+    let app = Router::new().route("/calculate", post(calculate));
+    let listener = tokio::net::TcpListener::bind("0.0.0.0:3000")
+        .await
+        .expect("bind 0.0.0.0:3000");
+    axum::serve(listener, app).await;
+}
 
-    let trimmed = raw_expr.trim();
+async fn calculate(body: String) -> Result<String, (StatusCode, String)> {
+    let result: Value = Expression::new(&body)
+        .and_then(|expr| expr.eval())
+        .map_err(status_for)?;
+    Ok(result.to_string())
+}
 
-    let expr = Expression::new(trimmed).unwrap();
-    let res = expr.eval().unwrap();
-
-    println!("> {trimmed} = {res}");
+fn status_for(err: Error) -> (StatusCode, String) {
+    let code = match err {
+        Error::Internal => StatusCode::INTERNAL_SERVER_ERROR,
+        _ => StatusCode::BAD_REQUEST,
+    };
+    (code, err.to_string())
 }

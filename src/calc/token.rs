@@ -42,9 +42,6 @@ impl Token {
     }
 
     pub fn is_left_associative(&self) -> bool {
-        match self {
-            Token::Plus | Token::Minus | Token::Mul | Token::Div => true,
-            _ => false,
-        }
+        matches!(self, Self::Plus | Self::Minus | Self::Mul | Self::Div)
     }
 }
